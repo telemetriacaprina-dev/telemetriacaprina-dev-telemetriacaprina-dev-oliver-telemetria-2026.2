@@ -1,0 +1,1 @@
+# telemetriacaprina-dev-telemetriacaprina-dev-oliver-telemetria-2026.2
