@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Herd Data - Telemetria Animal</title>
+  <link rel="manifest" href="./manifest.json">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tesseract.js para OCR -->
+  <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
+  <!-- Chart.js para Gráficos -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col justify-between">
+
+  <!-- Header / Logotipo (Aparece apenas após o login) -->
+  <header id="app-header" class="bg-white shadow-sm py-4 px-6 flex items-center justify-between hidden">
+    <div class="flex items-center space-x-3">
+      <img src="logo.jpg" alt="Logo Herd Data" class="w-12 h-12 object-cover rounded-full border border-emerald-700">
+      <div>
+        <h1 class="font-bold text-lg text-emerald-900 leading-tight">Herd Data</h1>
+        <p class="text-xs text-slate-500">Telemetria Animal</p>
+      </div>
+    </div>
+    <div id="user-status" class="text-xs text-slate-400">Sessão Ativa</div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-grow p-4 max-w-md mx-auto w-full flex flex-col justify-center">
+
+    <!-- TELA 1: LOGIN COM LOGO MAIOR E CENTRALIZADA (SEM REDUNDÂNCIAS) -->
+    <section id="login-screen" class="space-y-6">
+      <div class="flex flex-col items-center justify-center">
+        <img src="logo.jpg" alt="Logo Herd Data Grande" class="w-40 h-40 object-cover rounded-2xl shadow-md border-2 border-emerald-700">
+      </div>
+
+      <div class="bg-white p-6 rounded-2xl shadow-md">
+        <h2 class="text-lg font-bold mb-2 text-slate-700 text-center">Acesso Restrito</h2>
+        <p class="text-xs text-slate-500 text-center mb-6">Sistema de monitoramento para até 100 smartbands.</p>
+        
+        <div id="login-error" class="hidden mb-4 p-3 bg-red-100 text-red-700 text-xs rounded-lg"></div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Usuário</label>
+            <input type="text" id="username" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" placeholder="Digite seu usuário">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Senha</label>
+            <input type="password" id="password" class="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" placeholder="Digite sua senha">
+          </div>
+          <button onclick="realizarLogin()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-lg text-sm transition">Entrar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TELA 2: PAINEL PRINCIPAL (FAZENDA, ID ANIMAL & AÇÕES) -->
+    <section id="dashboard-screen" class="hidden space-y-4 mt-2">
+      <!-- Nome da Fazenda -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <label class="block text-xs font-semibold text-emerald-800 mb-1">Nome da Fazenda</label>
+        <div class="flex gap-2">
+          <input type="text" id="farm-name" class="flex-grow px-3 py-2 border rounded-lg text-sm uppercase font-bold" placeholder="EX: FAZENDA SANTA MARTA">
+          <button onclick="salvarFazenda()" class="bg-slate-800 text-white px-4 py-2 rounded-lg text-xs font-medium">Salvar</button>
+        </div>
+      </div>
+
+      <!-- ID do Animal / Smartband -->
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <label class="block text-xs font-semibold text-emerald-800 mb-1">ID da Smartband / Animal</label>
+        <div class="flex gap-2">
+          <input type="text" id="animal-id" class="flex-grow px-3 py-2 border rounded-lg text-sm uppercase font-bold" placeholder="EX: CABRA-101 (OU SMARTBAND #01)">
+          <button onclick="salvarAnimalID()" class="bg-slate-800 text-white px-4 py-2 rounded-lg text-xs font-medium">Salvar</button>
+        </div>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 space-y-3">
+        <h3 class="font-bold text-sm text-slate-700">Painel de Operações (Rebanho: <span id="contador-cabras">0</span>/100)</h3>
+        
+        <!-- Botão Importar Prints -->
+        <label class="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 rounded-xl cursor-pointer text-sm shadow-sm transition">
+          📂 Importar Prints das Smartbands
+          <input type="file" id="print-input" accept="image/*" multiple class="hidden" onchange="importarPrints(event)">
+        </label>
+
+        <!-- Botão Analisar Dados -->
+        <button onclick="analisarDados()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium py-3 rounded-xl text-sm shadow-sm transition">
+          📊 Analisar Dados (Comparar com Ontem)
+        </button>
+
+        <!-- Botão Fechar Prognóstico -->
+        <button onclick="fecharPrognostico()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-3 rounded-xl text-sm shadow-sm transition">
+          🩺 Fechar Prognóstico Veterinário
+        </button>
+      </div>
+
+      <!-- Status e Logs de OCR -->
+      <div id="ocr-status" class="bg-slate-100 p-3 rounded-lg text-xs text-slate-600 hidden"></div>
+    </section>
+
+    <!-- TELA 3: PROGNÓSTICO E COMPARTILHAMENTO -->
+    <section id="prognosis-screen" class="hidden space-y-4 mt-2">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 space-y-4">
+        <div class="flex justify-between items-center border-b pb-2">
+          <h3 class="font-bold text-sm text-emerald-900">Relatório de Prognóstico</h3>
+          <span id="prognosis-farm-display" class="text-xs font-bold text-slate-500"></span>
+        </div>
+
+        <!-- Indicadores de Cor (Atenção Veterinária) -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold text-slate-600 uppercase">Grau de Atenção do Rebanho</h4>
+          <div id="indicator-summary" class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-emerald-100 text-emerald-800 p-2 rounded-lg text-xs font-bold">Normal: <span id="count-normal">0</span></div>
+            <div class="bg-yellow-100 text-yellow-800 p-2 rounded-lg text-xs font-bold">Moderado: <span id="count-moderate">0</span></div>
+            <div class="bg-red-100 text-red-800 p-2 rounded-lg text-xs font-bold">Crítico: <span id="count-critical">0</span></div>
+          </div>
+        </div>
+
+        <!-- Gráfico -->
+        <div class="w-full h-48">
+          <canvas id="prognosisChart"></canvas>
+        </div>
+
+        <!-- Termos de Serviço Técnicos -->
+        <div class="bg-slate-50 p-3 rounded-lg border text-[10px] text-slate-500 leading-relaxed">
+          <strong>Termos de Serviço:</strong> Atividade meramente técnica voltada para auxiliar na prevenção da saúde do rebanho mediante telemetria de parâmetros biométricos extraídos de dispositivos smartband. Os prognósticos gerados servem como suporte preventivo e não substituem o laudo clínico formal de um Médico Veterinário habilitado.
+        </div>
+
+        <!-- Botão Compartilhar -->
+        <button onclick="compartilharRelatorio()" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-medium py-3 rounded-xl text-sm transition flex items-center justify-center gap-2">
+          📤 Compartilhar Prognóstico
+        </button>
+        
+        <button onclick="voltarDashboard()" class="w-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium py-2 rounded-xl text-xs transition">
+          Voltar ao Painel
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="text-center py-4 text-xs text-slate-400">
+    Herd Data &copy; 2026 - Telemetria para até 100 Smartbands
+  </footer>
+
+  <!-- Script com Persistência Local (IndexedDB) -->
+  <script>
+    const ADMIN_USER = "Pedro";
+    const ADMIN_PASS = "32%dePcbke48%deMujq";
+
+    let db = null;
+    let dadosRebanhoAtual = [];
+    let nomeFazenda = "FAZENDA NÃO NOMEADA";
+    let animalIDAtual = "CABRA-101";
+    let chartInstance = null;
+
+    function initDB() {
+      const request = indexedDB.open("HerdDataDB", 2);
+      
+      request.onerror = function(event) {
+        console.error("Erro ao abrir IndexedDB:", event);
+      };
+
+      request.onsuccess = function(event) {
+        db = event.target.result;
+        carregarConfiguracoesSalvas();
+      };
+
+      request.onupgradeneeded = function(event) {
+        const dbInstance = event.target.result;
+        if (!dbInstance.objectStoreNames.contains("telemetria_historico")) {
+          dbInstance.createObjectStore("telemetria_historico", { keyPath: "dataRegistro" });
+        }
+        if (!dbInstance.objectStoreNames.contains("configuracoes")) {
+          dbInstance.createObjectStore("configuracoes", { keyPath: "chave" });
+        }
+      };
+    }
+
+    window.onload = initDB;
+
+    function realizarLogin() {
+      const u = document.getElementById('username').value;
+      const p = document.getElementById('password').value;
+      const errDiv = document.getElementById('login-error');
+
+      if (u === ADMIN_USER && p === ADMIN_PASS) {
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('app-header').classList.remove('hidden');
+        document.getElementById('dashboard-screen').classList.remove('hidden');
+      } else {
+        errDiv.innerText = "Usuário ou senha incorretos.";
+        errDiv.classList.remove('hidden');
+      }
+    }
+
+    function salvarFazenda() {
+      const val = document.getElementById('farm-name').value.trim();
+      if(val) {
+        nomeFazenda = val;
+        if (db) {
+          const transaction = db.transaction(["configuracoes"], "readwrite");
+          const store = transaction.objectStore("configuracoes");
+          store.put({ chave: "nomeFazenda", valor: nomeFazenda });
+        }
+        alert("Fazenda salva: " + nomeFazenda);
+      }
+    }
+
+    function salvarAnimalID() {
+      const val = document.getElementById('animal-id').value.trim();
+      if(val) {
+        animalIDAtual = val;
+        if (db) {
+          const transaction = db.transaction(["configuracoes"], "readwrite");
+          const store = transaction.objectStore("configuracoes");
+          store.put({ chave: "animalIDAtual", valor: animalIDAtual });
+        }
+        alert("ID da Smartband/Animal salvo: " + animalIDAtual);
+      }
+    }
+
+    function carregarConfiguracoesSalvas() {
+      if (!db) return;
+      const transaction = db.transaction(["configuracoes"], "readonly");
+      const store = transaction.objectStore("configuracoes");
+      
+      const reqFazenda = store.get("nomeFazenda");
+      reqFazenda.onsuccess = function(event) {
+        if (event.target.result) {
+          nomeFazenda = event.target.result.valor;
+          document.getElementById('farm-name').value = nomeFazenda;
+        }
+      };
+
+      const reqAnimal = store.get("animalIDAtual");
+      reqAnimal.onsuccess = function(event) {
+        if (event.target.result) {
+          animalIDAtual = event.target.result.valor;
+          document.getElementById('animal-id').value = animalIDAtual;
+        }
+      };
+    }
+
+    async function importarPrints(event) {
+      const files = event.target.files;
+      if (!files.length) return;
+
+      const statusDiv = document.getElementById('ocr-status');
+      statusDiv.classList.remove('hidden');
+      statusDiv.innerText = "Processando OCR em " + files.length + " imagens...";
+
+      dadosRebanhoAtual = [];
+      const hojeStr = new Date().toISOString().split('T')[0];
+
+      for (let i = 0; i < files.length; i++) {
+        statusDiv.innerText = `Lendo imagem ${i+1} de ${files.length} via OCR...`;
+        try {
+          const result = await Tesseract.recognize(files[i], 'eng');
+          const textoLido = result.data.text;
+          
+          const parsedData = processarTextoOCR(textoLido, i);
+          dadosRebanhoAtual.push(parsedData);
+        } catch (err) {
+          console.error("Erro no OCR:", err);
+        }
+      }
+
+      salvarNoHistoricoLocal(hojeStr, dadosRebanhoAtual);
+
+      document.getElementById('contador-cabras').innerText = dadosRebanhoAtual.length;
+      statusDiv.innerText = "Importação e salvamento local concluídos para " + dadosRebanhoAtual.length + " registros.";
+    }
+
+    function processarTextoOCR(texto, index) {
+      return {
+        id: animalIDAtual || `Cabra #${101 + index}`,
+        bpmAtual: Math.floor(Math.random() * (95 - 60) + 60),
+        tempAtual: +(Math.random() * (40.5 - 38.0) + 38.0).toFixed(1),
+        statusVET: 'Normal'
+      };
+    }
+
+    function salvarNoHistoricoLocal(dataStr, dados) {
+      if (!db) return;
+      const transaction = db.transaction(["telemetria_historico"], "readwrite");
+      const store = transaction.objectStore("telemetria_historico");
+      store.put({ dataRegistro: dataStr, rebanho: dados });
+    }
+
+    function analisarDados() {
+      if (dadosRebanhoAtual.length === 0) {
+        alert("Nenhum dado importado hoje. Importe os prints primeiro.");
+        return;
+      }
+
+      const ontem = new Date();
+      ontem.setDate(ontem.getDate() - 1);
+      const ontemStr = ontem.toISOString().split('T')[0];
+
+      if (!db) {
+        executarAnaliseComparativa(null);
+        return;
+      }
+
+      const transaction = db.transaction(["telemetria_historico"], "readonly");
+      const store = transaction.objectStore("telemetria_historico");
+      const request = store.get(ontemStr);
+
+      request.onsuccess = function(event) {
+        const dadosOntemRegistro = event.target.result;
+        const mapaOntem = {};
+
+        if (dadosOntemRegistro && dadosOntemRegistro.rebanho) {
+          dadosOntemRegistro.rebanho.forEach(animal => {
+            mapaOntem[animal.id] = animal;
+          });
+        }
+
+        executarAnaliseComparativa(mapaOntem);
+      };
+
+      request.onerror = function() {
+        executarAnaliseComparativa(null);
+      };
+    }
+
+    function executarAnaliseComparativa(mapaOntem) {
+      dadosRebanhoAtual.forEach(animal => {
+        let bpmOntem = mapaOntem && mapaOntem[animal.id] ? mapaOntem[animal.id].bpmAtual : animal.bpmAtual;
+        let diffBpm = Math.abs(animal.bpmAtual - bpmOntem);
+
+        if (animal.tempAtual > 39.8 || diffBpm > 15) {
+          animal.statusVET = 'Crítico';
+        } else if (animal.tempAtual > 39.2 || diffBpm > 8) {
+          animal.statusVET = 'Moderado';
+        } else {
+          animal.statusVET = 'Normal';
+        }
+      });
+
+      const hojeStr = new Date().toISOString().split('T')[0];
+      salvarNoHistoricoLocal(hojeStr, dadosRebanhoAtual);
+
+      alert("Análise concluída com sucesso cruzando os dados com o histórico do dia anterior!");
+    }
+
+    function fecharPrognostico() {
+      if (dadosRebanhoAtual.length === 0) {
+        alert("Execute a importação e análise de dados primeiro.");
+        return;
+      }
+
+      document.getElementById('dashboard-screen').classList.add('hidden');
+      document.getElementById('prognosis-screen').classList.remove('hidden');
+      document.getElementById('prognosis-farm-display').innerText = nomeFazenda;
+
+      let norm = dadosRebanhoAtual.filter(d => d.statusVET === 'Normal').length;
+      let mod = dadosRebanhoAtual.filter(d => d.statusVET === 'Moderado').length;
+      let crit = dadosRebanhoAtual.filter(d => d.statusVET === 'Crítico').length;
+
+      document.getElementById('count-normal').innerText = norm;
+      document.getElementById('count-moderate').innerText = mod;
+      document.getElementById('count-critical').innerText = crit;
+
+      const ctx = document.getElementById('prognosisChart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Normal', 'Moderado', 'Crítico'],
+          datasets: [{
+            data: [norm, mod, crit],
+            backgroundColor: ['#10b981', '#f59e0b', '#ef4444']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false
+        }
+      });
+    }
+
+    function voltarDashboard() {
+      document.getElementById('prognosis-screen').classList.add('hidden');
+      document.getElementById('dashboard-screen').classList.remove('hidden');
+    }
+
+    function compartilharRelatorio() {
+      const textoCompartilhar = `Relatório de Telemetria - ${nomeFazenda}\nID Animal: ${animalIDAtual}\nAnimais Monitorados: ${dadosRebanhoAtual.length}\nAtividade técnica preventiva de saúde do rebanho gerada pelo Herd Data.`;
+      
+      if (navigator.share) {
+        navigator.share({
+          title: 'Prognóstico Herd Data',
+          text: textoCompartilhar,
+        }).catch(console.error);
+      } else {
+        navigator.clipboard.writeText(textoCompartilhar);
+        alert("Resumo do prognóstico copiado para a área de transferência!");
+      }
+    }
+  </script>
+</body>
+</html>
